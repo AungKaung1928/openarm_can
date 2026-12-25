@@ -12,6 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+add_executable(openarm-can-control-command-test control_command_test.cpp)
+target_link_libraries(openarm-can-control-command-test openarm_can)
+add_test(NAME control-command COMMAND openarm-can-control-command-test)
+
 find_package(Python3 COMPONENTS Interpreter)
 if(NOT Python3_Interpreter_FOUND)
   message(STATUS "CLI tests are disabled: Python 3 is not found")

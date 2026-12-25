@@ -15,11 +15,24 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
+#include <string>
 #include <openarm/damiao_motor/dm_motor.hpp>
 #include <openarm/damiao_motor/dm_motor_constants.hpp>
 #include <openarm/damiao_motor/dm_motor_control.hpp>
 
 namespace openarm::damiao_motor {
+
+namespace {
+// NaN compares false with everything, so limit_min_max() would turn it into
+// the lower limit (for example the largest negative torque in MIT mode)
+// instead of rejecting it.
+void require_not_nan(double value, const char* name) {
+    if (std::isnan(value)) {
+        throw std::invalid_argument(std::string("Control command has NaN: ") + name);
+    }
+}
+}  // namespace
 
 // Command creation methods (return data array, can_id handled externally)
 CANPacket CanPacketEncoder::create_enable_command(const Motor& motor) {
@@ -36,11 +49,18 @@ CANPacket CanPacketEncoder::create_set_zero_command(const Motor& motor) {
 
 CANPacket CanPacketEncoder::create_mit_control_command(const Motor& motor,
                                                        const MITParam& mit_param) {
+    require_not_nan(mit_param.kp, "kp");
+    require_not_nan(mit_param.kd, "kd");
+    require_not_nan(mit_param.q, "q");
+    require_not_nan(mit_param.dq, "dq");
+    require_not_nan(mit_param.tau, "tau");
     return {motor.get_send_can_id(), pack_mit_control_data(motor.get_motor_type(), mit_param)};
 }
 
 CANPacket CanPacketEncoder::create_posvel_control_command(const Motor& motor,
                                                           const PosVelParam& posvel_param) {
+    require_not_nan(posvel_param.q, "q");
+    require_not_nan(posvel_param.dq, "dq");
     // pos vel mode needs extra 0x100
     return {motor.get_send_can_id() + 0x100,
             pack_posvel_control_data(motor.get_motor_type(), posvel_param)};
@@ -48,6 +68,7 @@ CANPacket CanPacketEncoder::create_posvel_control_command(const Motor& motor,
 
 CANPacket CanPacketEncoder::create_vel_control_command(const Motor& motor,
                                                        const VelParam& vel_param) {
+    require_not_nan(vel_param.dq, "dq");
     // velocity mode needs extra 0x200.
     // See also:
     // https://damiao.enactic.ai/en/products/hardware/dm-j4340p-2ec-v1.0/#speed-mode-control-frame
@@ -57,6 +78,9 @@ CANPacket CanPacketEncoder::create_vel_control_command(const Motor& motor,
 
 CANPacket CanPacketEncoder::create_posforce_control_command(const Motor& motor,
                                                             const PosForceParam& posforce_param) {
+    require_not_nan(posforce_param.q, "q");
+    require_not_nan(posforce_param.dq, "dq");
+    require_not_nan(posforce_param.i, "i");
     // pos force mode needs extra 0x300
     return {motor.get_send_can_id() + 0x300,
             pack_posforce_control_data(motor.get_motor_type(), posforce_param)};
