@@ -15,11 +15,11 @@
 #include <array>
 #include <cmath>
 #include <cstring>
-#include <stdexcept>
-#include <string>
 #include <openarm/damiao_motor/dm_motor.hpp>
 #include <openarm/damiao_motor/dm_motor_constants.hpp>
 #include <openarm/damiao_motor/dm_motor_control.hpp>
+#include <stdexcept>
+#include <string>
 
 namespace openarm::damiao_motor {
 

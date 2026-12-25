@@ -15,11 +15,10 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
-#include <stdexcept>
-
 #include <openarm/damiao_motor/dm_motor.hpp>
 #include <openarm/damiao_motor/dm_motor_constants.hpp>
 #include <openarm/damiao_motor/dm_motor_control.hpp>
+#include <stdexcept>
 
 using namespace openarm::damiao_motor;
 
@@ -33,10 +32,40 @@ void check(bool condition, const char* message) {
     }
 }
 
-template <typename Function>
-bool throws_invalid_argument(Function function) {
+unsigned mit_tau_uint(const CANPacket& packet) {
+    return ((packet.data[6] & 0xFU) << 8) | packet.data[7];
+}
+
+bool mit_throws(const Motor& motor, const MITParam& param) {
     try {
-        function();
+        CanPacketEncoder::create_mit_control_command(motor, param);
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+bool posvel_throws(const Motor& motor, const PosVelParam& param) {
+    try {
+        CanPacketEncoder::create_posvel_control_command(motor, param);
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+bool vel_throws(const Motor& motor, const VelParam& param) {
+    try {
+        CanPacketEncoder::create_vel_control_command(motor, param);
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+bool posforce_throws(const Motor& motor, const PosForceParam& param) {
+    try {
+        CanPacketEncoder::create_posforce_control_command(motor, param);
     } catch (const std::invalid_argument&) {
         return true;
     }
@@ -46,49 +75,29 @@ bool throws_invalid_argument(Function function) {
 
 int main() {
     const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
     const Motor motor(MotorType::DM8009, 0x01, 0x11);
 
-    // A zero MIT command is encoded at the middle of each range.
-    const CANPacket packet =
-        CanPacketEncoder::create_mit_control_command(motor, MITParam{0.0, 0.0, 0.0, 0.0, 0.0});
-    const unsigned tau_uint = ((packet.data[6] & 0xFU) << 8) | packet.data[7];
+    // MITParam is {kp, kd, q, dq, tau}.
+    const MITParam zero{0.0, 0.0, 0.0, 0.0, 0.0};
+    const CANPacket packet = CanPacketEncoder::create_mit_control_command(motor, zero);
     check(packet.data.size() == 8, "MIT command has 8 bytes");
-    check(tau_uint == 2047, "zero torque is encoded at the middle of the range");
+    check(mit_tau_uint(packet) == 2047, "zero torque is encoded at the middle of the range");
 
-    // NaN must not be encoded as the lower limit (-tMax, -vMax, -pMax).
-    check(throws_invalid_argument([&] {
-              CanPacketEncoder::create_mit_control_command(motor,
-                                                           MITParam{0.0, 0.0, 0.0, 0.0, nan});
-          }),
-          "MIT command rejects NaN tau");
-    check(throws_invalid_argument([&] {
-              CanPacketEncoder::create_mit_control_command(motor,
-                                                           MITParam{30.0, 1.0, nan, 0.0, 0.0});
-          }),
-          "MIT command rejects NaN q");
-    check(throws_invalid_argument([&] {
-              CanPacketEncoder::create_mit_control_command(motor,
-                                                           MITParam{0.0, 1.0, 0.0, nan, 0.0});
-          }),
-          "MIT command rejects NaN dq");
-    check(throws_invalid_argument([&] {
-              CanPacketEncoder::create_posvel_control_command(motor, PosVelParam{nan, 1.0});
-          }),
-          "position-velocity command rejects NaN q");
-    check(throws_invalid_argument(
-              [&] { CanPacketEncoder::create_vel_control_command(motor, VelParam{nan}); }),
-          "velocity command rejects NaN dq");
-    check(throws_invalid_argument([&] {
-              CanPacketEncoder::create_posforce_control_command(motor,
-                                                                PosForceParam{nan, 1.0, 0.5});
-          }),
+    // NaN must not be encoded as the lower limit (-tMax, -pMax, -vMax).
+    check(mit_throws(motor, MITParam{0.0, 0.0, 0.0, 0.0, nan}), "MIT command rejects NaN tau");
+    check(mit_throws(motor, MITParam{30.0, 1.0, nan, 0.0, 0.0}), "MIT command rejects NaN q");
+    check(mit_throws(motor, MITParam{0.0, 1.0, 0.0, nan, 0.0}), "MIT command rejects NaN dq");
+    check(posvel_throws(motor, PosVelParam{nan, 1.0}), "position-velocity command rejects NaN q");
+    check(vel_throws(motor, VelParam{nan}), "velocity command rejects NaN dq");
+    check(posforce_throws(motor, PosForceParam{nan, 1.0, 0.5}),
           "position-force command rejects NaN q");
 
     // Out-of-range values, including infinity, are still clamped.
-    const CANPacket clamped = CanPacketEncoder::create_mit_control_command(
-        motor, MITParam{0.0, 0.0, 0.0, 0.0, std::numeric_limits<double>::infinity()});
-    check((((clamped.data[6] & 0xFU) << 8) | clamped.data[7]) == 4095,
-          "infinite torque is clamped to the upper limit");
+    check(!mit_throws(motor, MITParam{0.0, 0.0, 0.0, 0.0, inf}), "MIT command accepts infinity");
+    const MITParam inf_tau{0.0, 0.0, 0.0, 0.0, inf};
+    const CANPacket clamped = CanPacketEncoder::create_mit_control_command(motor, inf_tau);
+    check(mit_tau_uint(clamped) == 4095, "infinite torque is clamped to the upper limit");
 
     return n_failures == 0 ? 0 : 1;
 }
