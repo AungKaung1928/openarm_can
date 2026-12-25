@@ -119,6 +119,10 @@ void DMDeviceCollection::mit_control_one(int i, const MITParam& mit_param) {
         dm_device->record_rejected_command();
         return;
     }
+    if (has_nan(mit_param)) {
+        dm_device->record_rejected_command();
+        return;
+    }
     CANPacket mit_cmd =
         CanPacketEncoder::create_mit_control_command(dm_device->get_motor(), mit_param);
     send_command_to_device(dm_device, mit_cmd);
@@ -133,6 +137,10 @@ void DMDeviceCollection::mit_control_all(const std::vector<MITParam>& mit_params
 void DMDeviceCollection::posvel_control_one(int i, const PosVelParam& posvel_param) {
     auto dm_device = get_dm_devices()[i];
     if (dm_device->get_control_mode() != ControlMode::POS_VEL) {
+        dm_device->record_rejected_command();
+        return;
+    }
+    if (has_nan(posvel_param)) {
         dm_device->record_rejected_command();
         return;
     }
@@ -153,6 +161,10 @@ void DMDeviceCollection::vel_control_one(int i, const VelParam& vel_param) {
         dm_device->record_rejected_command();
         return;
     }
+    if (has_nan(vel_param)) {
+        dm_device->record_rejected_command();
+        return;
+    }
     CANPacket vel_cmd =
         CanPacketEncoder::create_vel_control_command(dm_device->get_motor(), vel_param);
     send_command_to_device(dm_device, vel_cmd);
@@ -167,6 +179,10 @@ void DMDeviceCollection::vel_control_all(const std::vector<VelParam>& vel_params
 void DMDeviceCollection::posforce_control_one(int i, const PosForceParam& posforce_param) {
     auto dm_device = get_dm_devices()[i];
     if (dm_device->get_control_mode() != ControlMode::POS_FORCE) {
+        dm_device->record_rejected_command();
+        return;
+    }
+    if (has_nan(posforce_param)) {
         dm_device->record_rejected_command();
         return;
     }

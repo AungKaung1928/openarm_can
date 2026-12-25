@@ -21,6 +21,22 @@
 
 namespace openarm::damiao_motor {
 
+bool has_nan(const MITParam& mit_param) {
+    return std::isnan(mit_param.kp) || std::isnan(mit_param.kd) || std::isnan(mit_param.q) ||
+           std::isnan(mit_param.dq) || std::isnan(mit_param.tau);
+}
+
+bool has_nan(const PosVelParam& posvel_param) {
+    return std::isnan(posvel_param.q) || std::isnan(posvel_param.dq);
+}
+
+bool has_nan(const VelParam& vel_param) { return std::isnan(vel_param.dq); }
+
+bool has_nan(const PosForceParam& posforce_param) {
+    return std::isnan(posforce_param.q) || std::isnan(posforce_param.dq) ||
+           std::isnan(posforce_param.i);
+}
+
 // Command creation methods (return data array, can_id handled externally)
 CANPacket CanPacketEncoder::create_enable_command(const Motor& motor) {
     return {motor.get_send_can_id(), pack_command_data(0xFC)};

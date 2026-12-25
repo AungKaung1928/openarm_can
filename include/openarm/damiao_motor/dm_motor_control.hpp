@@ -73,6 +73,14 @@ struct PosForceParam {
     double i;   // Torque current limit per-unit (0-1), scaled by 10000 into uint16 when packed.
 };
 
+// NaN compares false with everything, so the clamp in the encoder would turn it
+// into the lower limit (for example the largest negative torque in MIT mode).
+// The device collection uses these to drop such a command instead of sending it.
+bool has_nan(const MITParam& mit_param);
+bool has_nan(const PosVelParam& posvel_param);
+bool has_nan(const VelParam& vel_param);
+bool has_nan(const PosForceParam& posforce_param);
+
 class CanPacketEncoder {
 public:
     static CANPacket create_enable_command(const Motor& motor);

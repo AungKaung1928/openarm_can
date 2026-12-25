@@ -41,7 +41,7 @@ struct MotorLinkStats {
     // loop. Counting them instead keeps the loop free of I/O -- at 1 kHz a
     // mismatched control mode wrote a line every cycle -- and makes them
     // answerable rather than scrolling past.
-    uint32_t rejected_commands = 0;  // command dropped: motor is in another mode
+    uint32_t rejected_commands = 0;  // command dropped: another mode, or NaN in it
     uint32_t malformed_frames = 0;   // frame arrived but could not be parsed
 
     bool ever_responded() const { return responses > 0; }
